@@ -8,6 +8,8 @@ import org.junit.Test
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import page.ooooo.geoshare.R
+import page.ooooo.geoshare.data.CachedConversion
+import page.ooooo.geoshare.data.di.FakeConversionCacheRepository
 import page.ooooo.geoshare.data.di.FakeInputRepository
 import page.ooooo.geoshare.data.geo.Source
 import page.ooooo.geoshare.data.geo.WGS84Point
@@ -26,9 +28,11 @@ class DataParsedTest {
     private val points = persistentListOf(WGS84Point(1.0, 2.0, source = Source.GENERATED))
     private val input = FakeInputRepository.googleMapsShortLinkInput
     private val matchedInput = MatchedInput(input, source)
+    private val conversionCacheRepository = FakeConversionCacheRepository()
     private val stateContext: ConversionStateContext = mock {
         on { this@on.log } doReturn log
         on { this@on.resources } doReturn resources
+        on { this@on.conversionCacheRepository } doReturn conversionCacheRepository
     }
 
     @Test
@@ -41,6 +45,35 @@ class DataParsedTest {
             ConversionSucceeded(source, matchedInput, points),
             state.transition(stateContext),
         )
+    }
+
+    @Test
+    fun transition_whenLastPointHasCoordinatesAndPermissionIsSet_storesConversionInCache() = runTest {
+        val results: Results = mapOf(
+            matchedInput to ParseResult.Success(points),
+        )
+        val state = DataParsed(source, matchedInput, permission = Permission.ALWAYS, results)
+        assertEquals(
+            ConversionSucceeded(source, matchedInput, points),
+            state.transition(stateContext),
+        )
+        assertEquals(
+            CachedConversion(matchedInput, points),
+            conversionCacheRepository.entries[source],
+        )
+    }
+
+    @Test
+    fun transition_whenLastPointHasCoordinatesAndPermissionIsNull_doesNotStoreConversionInCache() = runTest {
+        val results: Results = mapOf(
+            matchedInput to ParseResult.Success(points),
+        )
+        val state = DataParsed(source, matchedInput, permission = null, results)
+        assertEquals(
+            ConversionSucceeded(source, matchedInput, points),
+            state.transition(stateContext),
+        )
+        assertEquals(null, conversionCacheRepository.entries[source])
     }
 
     @Test

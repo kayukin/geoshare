@@ -20,6 +20,7 @@ import page.ooooo.geoshare.data.database.Link
 import page.ooooo.geoshare.data.log.DefaultLog
 import page.ooooo.geoshare.data.log.Log
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.DurationUnit
 
@@ -55,6 +56,14 @@ interface NullableIntPreference : TextPreference<Int?> {
 
     override fun deserialize(value: String?, log: Log) =
         value?.toIntOrNull() ?: default
+}
+
+interface BooleanPreference : TextPreference<Boolean> {
+    override fun serialize(value: Boolean, log: Log) =
+        value.toString()
+
+    override fun deserialize(value: String?, log: Log) =
+        value?.toBooleanStrictOrNull() ?: default
 }
 
 interface DurationPreference : TextPreference<Duration> {
@@ -313,6 +322,34 @@ object AutomationDelayPreference : DurationPreference {
     override fun getValue(values: UserPreferenceValues) = values.automationDelay
 }
 
+object CachingPreference : BooleanPreference {
+    override val key = stringPreferencesKey("caching")
+    override val default = false
+    val loading = default
+
+    override fun getValue(values: UserPreferenceValues) = values.caching
+}
+
+object CachingTtlPreference : TextPreference<Duration> {
+    override val key = stringPreferencesKey("caching_ttl")
+    override val default = 30.minutes
+    val loading = default
+
+    val minMinutes = 1
+    val maxMinutes = 7 * 24 * 60
+
+    override fun serialize(value: Duration, log: Log) =
+        value.toInt(DurationUnit.MINUTES).toString()
+
+    override fun deserialize(value: String?, log: Log) =
+        value?.toIntOrNull()?.coerceIn(minMinutes, maxMinutes)?.minutes ?: default
+
+    override fun isValid(value: String?) =
+        value?.toIntOrNull()?.let { it in minMinutes..maxMinutes } == true
+
+    override fun getValue(values: UserPreferenceValues) = values.cachingTtl
+}
+
 object CachedPurchasePreference : TextPreference<CachedPurchase?> {
     override val key = stringPreferencesKey("cached_purchase")
     override val default = null
@@ -512,6 +549,8 @@ object ChangelogShownForVersionCodePreference : NullableIntPreference {
 data class UserPreferenceValues(
     val automation: Automation = AutomationPreference.loading,
     val automationDelay: Duration = AutomationDelayPreference.loading,
+    val caching: Boolean = CachingPreference.loading,
+    val cachingTtl: Duration = CachingTtlPreference.loading,
     val cachedServerToken: CachedServerToken? = CachedServerTokenPreference.loading,
     val cachedPurchase: CachedPurchase? = CachedPurchasePreference.loading,
     val changelogShownForVersionCode: Int? = ChangelogShownForVersionCodePreference.loading,

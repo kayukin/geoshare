@@ -53,6 +53,8 @@ import page.ooooo.geoshare.ui.components.UserPreferenceAutomationControls
 import page.ooooo.geoshare.ui.components.UserPreferenceAutomationDelayControls
 import page.ooooo.geoshare.ui.components.UserPreferenceAutomationDelayListItem
 import page.ooooo.geoshare.ui.components.UserPreferenceAutomationListItem
+import page.ooooo.geoshare.ui.components.UserPreferenceCachingControls
+import page.ooooo.geoshare.ui.components.UserPreferenceCachingListItem
 import page.ooooo.geoshare.ui.components.UserPreferenceConnectionPermissionControls
 import page.ooooo.geoshare.ui.components.UserPreferenceConnectionPermissionListItem
 import page.ooooo.geoshare.ui.components.UserPreferenceCoordinateFormatControls
@@ -76,6 +78,7 @@ enum class UserPreferenceGroupId {
     APPEARANCE_DYNAMIC_COLOR,
     AUTOMATION,
     AUTOMATION_DELAY,
+    CACHING,
     CONNECTION_PERMISSION,
     COORDINATE_FORMAT,
     DEVELOPER_OPTIONS,
@@ -116,6 +119,7 @@ fun UserPreferenceScreen(
         servers = serverViewModel.all,
         values = viewModel.values,
         onBack = onBack,
+        onClearCache = viewModel::clearConversionCache,
         onNavigateToBillingScreen = onNavigateToBillingScreen,
         onNavigateToLinkScreen = onNavigateToLinkScreen,
         onNavigateToServerScreen = onNavigateToServerScreen,
@@ -145,6 +149,7 @@ private fun UserPreferenceScreen(
     servers: StateFlow<List<Server>>,
     values: StateFlow<UserPreferenceValues>,
     onBack: () -> Unit,
+    onClearCache: () -> Unit,
     onNavigateToBillingScreen: () -> Unit,
     onNavigateToLinkScreen: () -> Unit,
     onNavigateToServerScreen: (uid: Int?) -> Unit,
@@ -223,6 +228,7 @@ private fun UserPreferenceScreen(
                             }
                         }
                     },
+                    onClearCache = onClearCache,
                     onNavigateToBillingScreen = onNavigateToBillingScreen,
                     onNavigateToServerScreen = onNavigateToServerScreen,
                     onSelectServerGoogleMapsAddress = onSelectServerGoogleMapsAddress,
@@ -280,7 +286,7 @@ private fun UserPreferenceListPane(
             ) {
                 UserPreferenceConnectionPermissionListItem(
                     index = 0,
-                    count = 2,
+                    count = 3,
                     selected = currentGroupId == UserPreferenceGroupId.CONNECTION_PERMISSION,
                     values = values,
                     modifier = Modifier.testTag("geoShareUserPreferencesGroup_${UserPreferenceGroupId.CONNECTION_PERMISSION}"),
@@ -288,11 +294,19 @@ private fun UserPreferenceListPane(
                 )
                 UserPreferenceServerListItem(
                     index = 1,
-                    count = 2,
+                    count = 3,
                     selected = currentGroupId == UserPreferenceGroupId.SERVERS,
                     values = values,
                     modifier = Modifier.testTag("geoShareUserPreferencesGroup_${UserPreferenceGroupId.SERVERS}"),
                     onClick = { onNavigateToGroup(UserPreferenceGroupId.SERVERS) },
+                )
+                UserPreferenceCachingListItem(
+                    index = 2,
+                    count = 3,
+                    selected = currentGroupId == UserPreferenceGroupId.CACHING,
+                    values = values,
+                    modifier = Modifier.testTag("geoShareUserPreferencesGroup_${UserPreferenceGroupId.CACHING}"),
+                    onClick = { onNavigateToGroup(UserPreferenceGroupId.CACHING) },
                 )
             }
         }
@@ -446,6 +460,7 @@ private fun UserPreferenceDetailPane(
     values: StateFlow<UserPreferenceValues>,
     wide: Boolean,
     onBack: () -> Unit,
+    onClearCache: () -> Unit,
     onNavigateToBillingScreen: () -> Unit,
     onNavigateToServerScreen: (uid: Int?) -> Unit,
     onSelectServerGoogleMapsAddress: (uid: Int?) -> Unit,
@@ -483,6 +498,16 @@ private fun UserPreferenceDetailPane(
             billingFeatures = billingFeatures,
             billingStatus = billingStatus,
             onBack = onBack,
+            onNavigateToBillingScreen = onNavigateToBillingScreen,
+            onValueChange = onValueChange,
+            values = values,
+            wide = wide,
+        )
+
+        UserPreferenceGroupId.CACHING -> UserPreferenceCachingControls(
+            billingAppNameResId = billingAppNameResId,
+            onBack = onBack,
+            onClearCache = onClearCache,
             onNavigateToBillingScreen = onNavigateToBillingScreen,
             onValueChange = onValueChange,
             values = values,
@@ -578,6 +603,7 @@ private fun DefaultPreview() {
                         defaultFakeUserPreferences.copy(connectionPermission = Permission.NEVER)
                     ),
                     onBack = {},
+                    onClearCache = {},
                     onNavigateToBillingScreen = {},
                     onNavigateToLinkScreen = {},
                     onNavigateToServerScreen = {},
@@ -618,6 +644,7 @@ private fun DarkPreview() {
                         defaultFakeUserPreferences.copy(connectionPermission = Permission.NEVER)
                     ),
                     onBack = {},
+                    onClearCache = {},
                     onNavigateToBillingScreen = {},
                     onNavigateToLinkScreen = {},
                     onNavigateToServerScreen = {},
@@ -654,6 +681,7 @@ private fun TabletPreview() {
                         defaultFakeUserPreferences.copy(connectionPermission = Permission.NEVER)
                     ),
                     onBack = {},
+                    onClearCache = {},
                     onNavigateToBillingScreen = {},
                     onNavigateToLinkScreen = {},
                     onNavigateToServerScreen = {},

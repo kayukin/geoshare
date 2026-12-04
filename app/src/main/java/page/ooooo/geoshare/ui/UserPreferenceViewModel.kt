@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import page.ooooo.geoshare.R
 import page.ooooo.geoshare.data.AppRepository
+import page.ooooo.geoshare.data.ConversionCacheRepository
 import page.ooooo.geoshare.data.LinkRepository
 import page.ooooo.geoshare.data.UserPreferenceRepository
 import page.ooooo.geoshare.data.android.AppDetails
@@ -69,6 +70,7 @@ data class HiddenAppsOptionsState(
 class UserPreferenceViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     appRepository: AppRepository,
+    private val conversionCacheRepository: ConversionCacheRepository,
     linkRepository: LinkRepository,
     private val coordinateConverter: CoordinateConverter,
     private val log: Log,
@@ -197,6 +199,13 @@ class UserPreferenceViewModel @Inject constructor(
     fun editUserPreferences(transform: (preferences: MutablePreferences) -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
             userPreferenceRepository.edit(transform)
+        }
+    }
+
+    fun clearConversionCache() {
+        viewModelScope.launch(Dispatchers.IO) {
+            conversionCacheRepository.clear()
+            _message.value = Message(context.resources.getString(R.string.user_preferences_caching_cleared))
         }
     }
 

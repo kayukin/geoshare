@@ -9,6 +9,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import page.ooooo.geoshare.R
+import page.ooooo.geoshare.data.ConversionCacheRepository
+import page.ooooo.geoshare.data.NoopConversionCacheRepository
 import page.ooooo.geoshare.data.UserPreferenceRepository
 import page.ooooo.geoshare.data.geo.Points
 import page.ooooo.geoshare.data.inputs.BasicInput
@@ -83,6 +85,7 @@ data class ConversionStateContext(
     val resources: Resources,
     val uriQuote: UriQuote = DefaultUriQuote,
     val userPreferenceRepository: UserPreferenceRepository,
+    val conversionCacheRepository: ConversionCacheRepository = NoopConversionCacheRepository,
 )
 
 typealias Results = Map<MatchedInput<*>, ParseResult.Success>
@@ -97,6 +100,10 @@ data class SourceReceived(
                 stateContext.resources.getString(R.string.conversion_failed_missing_url),
             )
         }
+        stateContext.conversionCacheRepository.get(source, stateContext.inputs)?.let { cached ->
+            stateContext.log.i(TAG, "Using cached conversion for $source")
+            return ConversionSucceeded(source, cached.matchedInput, cached.points)
+        }
         for (input in stateContext.inputs) {
             val match = (input as? Input.HasPattern)?.match(source)
             if (match != null) {
@@ -110,6 +117,10 @@ data class SourceReceived(
     }
 
     override fun toString() = "SourceReceived(source=$source)"
+
+    private companion object {
+        private const val TAG = "SourceReceived"
+    }
 }
 
 data class InputMatched(
@@ -389,8 +400,9 @@ data class DataParsed(
     val permission: Permission?,
     val results: Results,
 ) : ConversionState, ConversionState.HasSource, ConversionState.HasMatchedInput {
-    override suspend fun transition(stateContext: ConversionStateContext): ConversionState =
-        results.values.reversed().merge().run {
+    override suspend fun transition(stateContext: ConversionStateContext): ConversionState {
+        val merged = results.values.reversed().merge()
+        val nextState = merged.run {
             if (points.lastOrNull()?.hasCoordinates() == true) {
                 stateContext.log.i(
                     TAG, "Read coordinates $points from $matchedInput"
@@ -435,6 +447,11 @@ data class DataParsed(
                 )
             }
         }
+        if (nextState is ConversionSucceeded && permission != null) {
+            stateContext.conversionCacheRepository.put(source, matchedInput, nextState.points)
+        }
+        return nextState
+    }
 
     override fun toString() =
         "$TAG(source=$source, matchedInput=$matchedInput, permission=$permission, results=$results)"

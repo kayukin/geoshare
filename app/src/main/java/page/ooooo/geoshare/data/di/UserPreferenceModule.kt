@@ -18,6 +18,8 @@ import page.ooooo.geoshare.data.preferences.AutomationDelayPreference
 import page.ooooo.geoshare.data.preferences.AutomationPreference
 import page.ooooo.geoshare.data.preferences.CachedPurchasePreference
 import page.ooooo.geoshare.data.preferences.CachedServerTokenPreference
+import page.ooooo.geoshare.data.preferences.CachingPreference
+import page.ooooo.geoshare.data.preferences.CachingTtlPreference
 import page.ooooo.geoshare.data.preferences.ChangelogShownForVersionCodePreference
 import page.ooooo.geoshare.data.preferences.ConnectionPermissionPreference
 import page.ooooo.geoshare.data.preferences.CoordinateFormat
@@ -32,6 +34,7 @@ import page.ooooo.geoshare.data.preferences.Permission
 import page.ooooo.geoshare.data.preferences.UserPreference
 import page.ooooo.geoshare.data.preferences.UserPreferenceValues
 import javax.inject.Singleton
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 @Suppress("unused")
@@ -56,6 +59,8 @@ class FakeUserPreferenceRepository(
         UserPreferenceValues(
             automation = AutomationPreference.getValue(it),
             automationDelay = AutomationDelayPreference.getValue(it),
+            caching = CachingPreference.getValue(it),
+            cachingTtl = CachingTtlPreference.getValue(it),
             cachedServerToken = CachedServerTokenPreference.getValue(it),
             cachedPurchase = CachedPurchasePreference.getValue(it),
             changelogShownForVersionCode = ChangelogShownForVersionCodePreference.getValue(it),
@@ -72,6 +77,8 @@ class FakeUserPreferenceRepository(
         _preferences.value = _preferences.value.toMutablePreferences().apply {
             AutomationPreference.setValue(this, initialValues.automation)
             AutomationDelayPreference.setValue(this, initialValues.automationDelay)
+            CachingPreference.setValue(this, initialValues.caching)
+            CachingTtlPreference.setValue(this, initialValues.cachingTtl)
             CachedServerTokenPreference.setValue(this, initialValues.cachedServerToken)
             CachedPurchasePreference.setValue(this, initialValues.cachedPurchase)
             ChangelogShownForVersionCodePreference.setValue(this, initialValues.changelogShownForVersionCode)
@@ -101,6 +108,8 @@ class FakeUserPreferenceRepository(
 val defaultFakeUserPreferences = UserPreferenceValues(
     automation = NoopAutomation,
     automationDelay = 5.seconds,
+    caching = false,
+    cachingTtl = 30.minutes,
     cachedServerToken = null,
     cachedPurchase = null,
     changelogShownForVersionCode = 22,
