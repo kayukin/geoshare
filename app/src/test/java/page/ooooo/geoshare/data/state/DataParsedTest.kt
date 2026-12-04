@@ -10,6 +10,7 @@ import org.mockito.kotlin.mock
 import page.ooooo.geoshare.R
 import page.ooooo.geoshare.data.CachedConversion
 import page.ooooo.geoshare.data.di.FakeConversionCacheRepository
+import page.ooooo.geoshare.data.di.FakeGoogleMapsPlaceCacheRepository
 import page.ooooo.geoshare.data.di.FakeInputRepository
 import page.ooooo.geoshare.data.geo.Source
 import page.ooooo.geoshare.data.geo.WGS84Point
@@ -29,10 +30,12 @@ class DataParsedTest {
     private val input = FakeInputRepository.googleMapsShortLinkInput
     private val matchedInput = MatchedInput(input, source)
     private val conversionCacheRepository = FakeConversionCacheRepository()
+    private val googleMapsPlaceCacheRepository = FakeGoogleMapsPlaceCacheRepository()
     private val stateContext: ConversionStateContext = mock {
         on { this@on.log } doReturn log
         on { this@on.resources } doReturn resources
         on { this@on.conversionCacheRepository } doReturn conversionCacheRepository
+        on { this@on.googleMapsPlaceCacheRepository } doReturn googleMapsPlaceCacheRepository
     }
 
     @Test
@@ -61,6 +64,24 @@ class DataParsedTest {
             CachedConversion(matchedInput, points),
             conversionCacheRepository.entries[source],
         )
+        assertEquals(1, googleMapsPlaceCacheRepository.entries.size)
+        assertEquals(1.0, googleMapsPlaceCacheRepository.entries.values.single().latitude)
+    }
+
+    @Test
+    fun transition_whenLastPointIsMapCenter_doesNotStoreGoogleMapsPlace() = runTest {
+        val mapCenterPoints = persistentListOf(
+            WGS84Point(1.0, 2.0, source = Source.MAP_CENTER),
+        )
+        val results: Results = mapOf(
+            matchedInput to ParseResult.Success(mapCenterPoints),
+        )
+        val state = DataParsed(source, matchedInput, permission = Permission.ALWAYS, results)
+        assertEquals(
+            ConversionSucceeded(source, matchedInput, mapCenterPoints),
+            state.transition(stateContext),
+        )
+        assertEquals(0, googleMapsPlaceCacheRepository.entries.size)
     }
 
     @Test

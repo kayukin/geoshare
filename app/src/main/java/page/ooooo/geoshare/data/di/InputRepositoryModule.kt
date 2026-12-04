@@ -53,6 +53,7 @@ import page.ooooo.geoshare.data.inputs.YandexMapsHtmlInput
 import page.ooooo.geoshare.data.inputs.YandexMapsShortLinkInput
 import page.ooooo.geoshare.data.inputs.YandexMapsUriInput
 import page.ooooo.geoshare.data.log.FakeLog
+import page.ooooo.geoshare.data.network.GoogleMapsRequestLock
 import page.ooooo.geoshare.data.network.ServerHttpClientFactory
 import page.ooooo.geoshare.data.uri.FakeUriQuote
 import javax.inject.Singleton
@@ -134,6 +135,9 @@ object FakeInputRepository : InputRepository {
     private val serverRepository = FakeServerRepository()
     private val uriQuote = FakeUriQuote
     private val userPreferenceRepository = FakeUserPreferenceRepository()
+    private val googleMapsPlaceCacheRepository = FakeGoogleMapsPlaceCacheRepository()
+    private val googleMapsRedirectResolver = FakeGoogleMapsRedirectResolver()
+    private val googleMapsRequestLock = GoogleMapsRequestLock()
     private val serverHttpClientFactory = ServerHttpClientFactory(
         engine = engine,
         keyStoreTools = FakeKeyStoreTools(),
@@ -183,9 +187,10 @@ object FakeInputRepository : InputRepository {
     )
     override val googleMapsShortLinkInput = GoogleMapsShortLinkInput(
         googleMapsUriInput = { googleMapsUriInput },
-        engine = engine,
+        redirectResolver = googleMapsRedirectResolver,
         log = log,
         uriQuote = uriQuote,
+        googleMapsPlaceCacheRepository = googleMapsPlaceCacheRepository,
     )
     override val googleMapsUriInput = GoogleMapsUriInput(
         googleMapsAddressApiInput = { googleMapsAddressApiInput },
@@ -199,12 +204,16 @@ object FakeInputRepository : InputRepository {
         googleMapsHtmlInput = { googleMapsHtmlInput },
         serverRepository = serverRepository,
         uriQuote = uriQuote,
+        googleMapsPlaceCacheRepository = googleMapsPlaceCacheRepository,
+        googleMapsRequestLock = googleMapsRequestLock,
     )
     val googleMapsPlaceApiInput = GoogleMapsPlaceApiInput(
         serverHttpClientFactory = serverHttpClientFactory,
         googleMapsHtmlInput = { googleMapsHtmlInput },
         serverRepository = serverRepository,
         uriQuote = uriQuote,
+        googleMapsPlaceCacheRepository = googleMapsPlaceCacheRepository,
+        googleMapsRequestLock = googleMapsRequestLock,
     )
     val googleMapsHtmlInput = object : GoogleMapsHtmlInput {
         override val group = GoogleMapsInputGroup

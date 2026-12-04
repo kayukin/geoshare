@@ -100,3 +100,16 @@ class WebViewNetworkException : RecoverableNetworkException(Throwable()) {
     override fun getMessage(resources: Resources) =
         resources.getString(R.string.network_exception_webview)
 }
+
+class GoogleMapsRedirectNetworkException(
+    private val statusCode: Int,
+    cause: Throwable?,
+) : UnrecoverableNetworkException(cause ?: Throwable()) {
+    override fun getMessage(resources: Resources) =
+        resources.getString(R.string.network_exception_response_error, statusCode)
+}
+
+class TooManyRedirectsNetworkException(cause: Throwable) : UnrecoverableNetworkException(cause) {
+    override fun getMessage(resources: Resources) =
+        resources.getString(R.string.network_exception_too_many_redirects)
+}

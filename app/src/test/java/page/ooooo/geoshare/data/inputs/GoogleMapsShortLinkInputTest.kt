@@ -1,12 +1,19 @@
 package page.ooooo.geoshare.data.inputs
 
 import android.content.res.Resources
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 import org.mockito.kotlin.mock
+import page.ooooo.geoshare.data.di.FakeGoogleMapsPlaceCacheRepository
+import page.ooooo.geoshare.data.di.FakeGoogleMapsRedirectResolver
 import page.ooooo.geoshare.data.di.FakeInputRepository
+import page.ooooo.geoshare.data.geo.GCJ02MainlandChinaPoint
+import page.ooooo.geoshare.data.geo.Source
+import page.ooooo.geoshare.data.log.FakeLog
+import page.ooooo.geoshare.data.uri.FakeUriQuote
 
 class GoogleMapsShortLinkInputTest : InputTest {
     override val resources: Resources = mock()
@@ -105,6 +112,53 @@ class GoogleMapsShortLinkInputTest : InputTest {
             ),
             input.parse("https://www.google.com/maps/search/39.920439,+116.331538"),
         )
+    }
+
+    @Test
+    fun parse_whenFinalUrlContainsObjectCoordinates_returnsPoints() = runTest {
+        val finalUrl = "https://www.google.com/maps/place/Foo/@45.0,19.0,15z/data=!3d45.2530518!4d19.8371623"
+        val input = GoogleMapsShortLinkInput(
+            googleMapsUriInput = { FakeInputRepository.googleMapsUriInput },
+            redirectResolver = FakeGoogleMapsRedirectResolver { finalUrl },
+            log = FakeLog,
+            uriQuote = FakeUriQuote,
+            googleMapsPlaceCacheRepository = FakeGoogleMapsPlaceCacheRepository(),
+        )
+        assertEquals(
+            ParseResult.Success(
+                points = persistentListOf(
+                    GCJ02MainlandChinaPoint(
+                        45.2530518,
+                        19.8371623,
+                        z = 15.0,
+                        name = "Foo",
+                        source = Source.URI,
+                    )
+                ),
+            ),
+            input.parse("https://maps.app.goo.gl/foo"),
+        )
+    }
+
+    @Test
+    fun parse_whenShortLinkIsCached_doesNotResolveRedirectAgain() = runTest {
+        val finalUrl = "https://www.google.com/maps/place/Foo/@45.0,19.0,15z/data=!3d45.2530518!4d19.8371623"
+        val redirectResolver = FakeGoogleMapsRedirectResolver { finalUrl }
+        val input = GoogleMapsShortLinkInput(
+            googleMapsUriInput = { FakeInputRepository.googleMapsUriInput },
+            redirectResolver = redirectResolver,
+            log = FakeLog,
+            uriQuote = FakeUriQuote,
+            googleMapsPlaceCacheRepository = FakeGoogleMapsPlaceCacheRepository(),
+        )
+        val expected = ParseResult.Success(
+            points = persistentListOf(
+                GCJ02MainlandChinaPoint(45.2530518, 19.8371623, z = 15.0, name = "Foo", source = Source.URI)
+            )
+        )
+        assertEquals(expected, input.parse("https://maps.app.goo.gl/foo"))
+        assertEquals(expected, input.parse("https://maps.app.goo.gl/foo"))
+        assertEquals(1, redirectResolver.resolvedUrls.size)
     }
 
     @Test

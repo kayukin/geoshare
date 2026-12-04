@@ -20,6 +20,7 @@ import kotlinx.coroutines.launch
 import page.ooooo.geoshare.R
 import page.ooooo.geoshare.data.AppRepository
 import page.ooooo.geoshare.data.ConversionCacheRepository
+import page.ooooo.geoshare.data.GoogleMapsPlaceCacheRepository
 import page.ooooo.geoshare.data.LinkRepository
 import page.ooooo.geoshare.data.UserPreferenceRepository
 import page.ooooo.geoshare.data.android.AppDetails
@@ -71,6 +72,7 @@ class UserPreferenceViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     appRepository: AppRepository,
     private val conversionCacheRepository: ConversionCacheRepository,
+    private val googleMapsPlaceCacheRepository: GoogleMapsPlaceCacheRepository,
     linkRepository: LinkRepository,
     private val coordinateConverter: CoordinateConverter,
     private val log: Log,
@@ -205,6 +207,7 @@ class UserPreferenceViewModel @Inject constructor(
     fun clearConversionCache() {
         viewModelScope.launch(Dispatchers.IO) {
             conversionCacheRepository.clear()
+            googleMapsPlaceCacheRepository.clear()
             _message.value = Message(context.resources.getString(R.string.user_preferences_caching_cleared))
         }
     }

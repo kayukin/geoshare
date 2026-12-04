@@ -154,7 +154,7 @@ object GoogleMapsUriParser {
                 // Search
                 // https://www.google.com/maps/search/{query}
                 firstPart == "dir" || firstPart == "place" || firstPart == "search" -> {
-                    points = parseParts(parts.drop(1), z)
+                    points = parseParts(parts.drop(1), z, allowMapCenter = false)
                 }
 
                 // Place list
@@ -171,7 +171,7 @@ object GoogleMapsUriParser {
                 // Street view
                 // https://www.google.com/maps/@{centerX},{centerY},...
                 firstPart.startsWith('@') -> {
-                    points = parseParts(parts, z)
+                    points = parseParts(parts, z, allowMapCenter = true)
                 }
             }
             if (points.lastOrNull()?.hasCoordinates() == true) {
@@ -196,7 +196,7 @@ object GoogleMapsUriParser {
         }
     }
 
-    private fun parseParts(parts: List<String>, z: Double?): Points {
+    private fun parseParts(parts: List<String>, z: Double?, allowMapCenter: Boolean): Points {
         val pointPattern = Regex("""$LAT$COORD_SEP$LON.*""")
 
         val mutableNaivePoints = mutableListOf<NaivePoint>()
@@ -232,7 +232,19 @@ object GoogleMapsUriParser {
             } else if (part.startsWith('@')) {
                 // Map center
                 // /@{lat},{lon},{z}z
-                Regex("""@$LAT$COORD_SEP$LON(?:,${Z}z)?.*""").matchEntire(part)?.toLatLonZPoint(Source.MAP_CENTER)
+                val centerPoint = Regex("""@$LAT$COORD_SEP$LON(?:,${Z}z)?.*""")
+                    .matchEntire(part)
+                    ?.toLatLonZPoint(Source.MAP_CENTER)
+                if (!allowMapCenter) {
+                    // Use only the zoom from the map center, not its coordinates, because the center may differ from
+                    // the object coordinates.
+                    val lastPoint = mutableNaivePoints.lastOrNull()
+                    if (centerPoint != null && lastPoint != null && lastPoint.z == null) {
+                        mutableNaivePoints[mutableNaivePoints.size - 1] = lastPoint.copy(z = centerPoint.z)
+                    }
+                    return@forEach
+                }
+                centerPoint
                     ?.let { naivePoint ->
                         val lastPoint = mutableNaivePoints.lastOrNull()
                         if (lastPoint == null) {

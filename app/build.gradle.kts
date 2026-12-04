@@ -153,6 +153,7 @@ dependencies {
     implementation(libs.ktor.client.logging)
     implementation(libs.ktor.client.mock)
     implementation(libs.ktor.serialization.kotlinx.json)
+    implementation(libs.okhttp)
     implementation(libs.openlocationcode)
     ksp(libs.androidx.room.compiler)
     ksp(libs.hilt.compiler)

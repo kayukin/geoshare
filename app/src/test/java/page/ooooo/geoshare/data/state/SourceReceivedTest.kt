@@ -10,7 +10,9 @@ import org.mockito.kotlin.mock
 import page.ooooo.geoshare.R
 import page.ooooo.geoshare.data.CachedConversion
 import page.ooooo.geoshare.data.di.FakeConversionCacheRepository
+import page.ooooo.geoshare.data.di.FakeGoogleMapsPlaceCacheRepository
 import page.ooooo.geoshare.data.di.FakeInputRepository
+import page.ooooo.geoshare.data.geo.GCJ02MainlandChinaPoint
 import page.ooooo.geoshare.data.geo.Source
 import page.ooooo.geoshare.data.geo.WGS84Point
 import page.ooooo.geoshare.data.inputs.MatchedInput
@@ -22,11 +24,17 @@ class SourceReceivedTest {
         on { getString(R.string.conversion_failed_unsupported_service) } doReturn "Unsupported map service"
     }
     private val conversionCacheRepository = FakeConversionCacheRepository()
+    private val googleMapsPlaceCacheRepository = FakeGoogleMapsPlaceCacheRepository()
     private val stateContext: ConversionStateContext = mock {
-        on { inputs } doReturn listOf(FakeInputRepository.geoUriInput, FakeInputRepository.osmAndUriInput)
+        on { inputs } doReturn listOf(
+            FakeInputRepository.geoUriInput,
+            FakeInputRepository.googleMapsShortLinkInput,
+            FakeInputRepository.osmAndUriInput,
+        )
         on { this@on.resources } doReturn resources
         on { this@on.log } doReturn FakeLog
         on { this@on.conversionCacheRepository } doReturn conversionCacheRepository
+        on { this@on.googleMapsPlaceCacheRepository } doReturn googleMapsPlaceCacheRepository
     }
 
     @Test
@@ -73,6 +81,24 @@ class SourceReceivedTest {
                 source, MatchedInput(FakeInputRepository.osmAndUriInput, source), permission = null
             ),
             state.transition(stateContext),
+        )
+    }
+
+    @Test
+    fun transition_whenGoogleMapsPlaceIsCached_returnsConversionSucceeded() = runTest {
+        val source = "https://maps.app.goo.gl/foo"
+        googleMapsPlaceCacheRepository.save(
+            urls = listOf(source),
+            point = WGS84Point(1.0, 2.0, source = Source.API),
+        )
+        val matchedInput = MatchedInput(FakeInputRepository.googleMapsShortLinkInput, source)
+        assertEquals(
+            ConversionSucceeded(
+                source,
+                matchedInput,
+                persistentListOf(GCJ02MainlandChinaPoint(1.0, 2.0, source = Source.API)),
+            ),
+            SourceReceived(source).transition(stateContext),
         )
     }
 

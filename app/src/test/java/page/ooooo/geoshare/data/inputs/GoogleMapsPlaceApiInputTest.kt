@@ -14,7 +14,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import page.ooooo.geoshare.data.GoogleMapsPlaceInfo
 import page.ooooo.geoshare.data.di.FakeGeoShareGoogleMapsAddressServer
+import page.ooooo.geoshare.data.di.FakeGoogleMapsPlaceCacheRepository
 import page.ooooo.geoshare.data.di.FakeInputRepository
 import page.ooooo.geoshare.data.di.FakeKeyStoreTools
 import page.ooooo.geoshare.data.di.FakeServerRepository
@@ -23,6 +25,7 @@ import page.ooooo.geoshare.data.geo.GCJ02MainlandChinaPoint
 import page.ooooo.geoshare.data.geo.Source
 import page.ooooo.geoshare.data.log.FakeLog
 import page.ooooo.geoshare.data.network.ContentConvertNetworkException
+import page.ooooo.geoshare.data.network.GoogleMapsRequestLock
 import page.ooooo.geoshare.data.network.ResponseNetworkException
 import page.ooooo.geoshare.data.network.ServerHttpClientFactory
 import page.ooooo.geoshare.data.network.SocketTimeoutNetworkException
@@ -107,6 +110,45 @@ class GoogleMapsPlaceApiInputTest : InputTest {
                 ),
             ),
             input.parse("https://www.google.com/maps/search/?query_place_id=$placeId"),
+        )
+    }
+
+    @Test
+    fun parse_whenCachedPlaceExists_returnsCachedCoordinatesWithoutApi() = runTest {
+        val placeCacheRepository = FakeGoogleMapsPlaceCacheRepository()
+        val source = "https://www.google.com/maps/search/?query_place_id=$placeId"
+        placeCacheRepository.save(
+            urls = listOf(source),
+            info = GoogleMapsPlaceInfo(isGoogleMapsUrl = true, placeId = placeId),
+            latitude = 50.111,
+            longitude = 20.222,
+            placeName = null,
+            placeId = placeId,
+            source = Source.API,
+        )
+        val input = GoogleMapsPlaceApiInput(
+            serverRepository = serverRepository,
+            serverHttpClientFactory = ServerHttpClientFactory(
+                MockEngine { throw NotImplementedError() },
+                keyStoreTools,
+                log,
+                userPreferenceRepository,
+            ),
+            googleMapsHtmlInput = { FakeInputRepository.googleMapsHtmlInput },
+            uriQuote = uriQuote,
+            googleMapsPlaceCacheRepository = placeCacheRepository,
+            googleMapsRequestLock = GoogleMapsRequestLock(),
+        )
+        assertEquals(
+            ParseResult.Success(
+                persistentListOf(
+                    GCJ02MainlandChinaPoint(
+                        50.111, 20.222,
+                        placeId = placeId, source = Source.API,
+                    )
+                )
+            ),
+            input.parse(source),
         )
     }
 

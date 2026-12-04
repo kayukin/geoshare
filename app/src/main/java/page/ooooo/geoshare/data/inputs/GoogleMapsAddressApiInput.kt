@@ -10,12 +10,17 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headers
 import kotlinx.collections.immutable.toImmutableList
 import page.ooooo.geoshare.R
+import page.ooooo.geoshare.data.GoogleMapsPlaceCacheRepository
+import page.ooooo.geoshare.data.GoogleMapsUrlAnalyzer
+import page.ooooo.geoshare.data.NoopGoogleMapsPlaceCacheRepository
 import page.ooooo.geoshare.data.ServerRepository
 import page.ooooo.geoshare.data.geo.GCJ02MainlandChinaPoint
 import page.ooooo.geoshare.data.geo.Source
 import page.ooooo.geoshare.data.network.FetchTools
+import page.ooooo.geoshare.data.network.GoogleMapsRequestLock
 import page.ooooo.geoshare.data.network.ResponseNetworkException
 import page.ooooo.geoshare.data.network.ServerHttpClientFactory
+import page.ooooo.geoshare.data.toGoogleMapsPoint
 import page.ooooo.geoshare.data.uri.Uri
 import page.ooooo.geoshare.data.uri.UriQuote
 import javax.inject.Inject
@@ -27,6 +32,8 @@ class GoogleMapsAddressApiInput @Inject constructor(
     private val serverHttpClientFactory: ServerHttpClientFactory,
     private val serverRepository: ServerRepository,
     private val uriQuote: UriQuote,
+    private val googleMapsPlaceCacheRepository: GoogleMapsPlaceCacheRepository = NoopGoogleMapsPlaceCacheRepository,
+    private val googleMapsRequestLock: GoogleMapsRequestLock = GoogleMapsRequestLock(),
 ) : BasicOnlineInput {
     override fun getName(resources: Resources) = resources.getString(R.string.input_google_maps_address_api_name)
     override val group = GoogleMapsInputGroup
@@ -37,6 +44,23 @@ class GoogleMapsAddressApiInput @Inject constructor(
             val uri = Uri.parse(match, uriQuote)
             val googleMapsParseResult = GoogleMapsUriParser.parse(uri)
             points = googleMapsParseResult.points
+            val lastPoint = points.lastOrNull() ?: return@parseResultAsync
+            val placeInfo = GoogleMapsUrlAnalyzer.analyze(match, uriQuote)
+
+            // Use cached coordinates
+            if (placeInfo.isPlaceUrl) {
+                googleMapsPlaceCacheRepository
+                    .find(listOf(match), placeInfo)
+                    ?.toGoogleMapsPoint(
+                        z = lastPoint.z,
+                        fallbackName = lastPoint.name,
+                        fallbackPlaceId = lastPoint.placeId,
+                    )
+                    ?.let { cachedPoint ->
+                        points = points.dropLast(1).plus(cachedPoint).toImmutableList()
+                        return@parseResultAsync
+                    }
+            }
 
             // Get API configuration
             val server = serverRepository.getSelectedGoogleMapsAddress() ?: run {
@@ -46,45 +70,76 @@ class GoogleMapsAddressApiInput @Inject constructor(
             }
 
             // Parse query
-            val lastPoint = points.lastOrNull() ?: return@parseResultAsync
             val rawQuery = lastPoint.name?.takeIf { it.isNotEmpty() } ?: return@parseResultAsync
 
             // Remove trailing coordinates from query
             val query = Regex("""[\s+]*@$LAT$COORD_SEP$LON\s*$""").replace(rawQuery, "")
 
-            // Call API
-            val client = serverHttpClientFactory.createHttpClient(server)
-            val res = try {
-                client.use { client ->
-                    client
-                        .prepareRequest {
-                            url(server.getUrl(query, uriQuote))
-                            headers {
-                                accept(ContentType.Application.Json)
+            val point = googleMapsRequestLock.withLock {
+                // Check the cache again, because another conversion may have filled it while we were waiting
+                if (placeInfo.isPlaceUrl) {
+                    googleMapsPlaceCacheRepository
+                        .find(listOf(match), placeInfo)
+                        ?.toGoogleMapsPoint(
+                            z = lastPoint.z,
+                            fallbackName = lastPoint.name,
+                            fallbackPlaceId = lastPoint.placeId,
+                        )
+                        ?.let { return@withLock it }
+                }
+
+                // Call API
+                val client = serverHttpClientFactory.createHttpClient(server)
+                val res = try {
+                    client.use { client ->
+                        client
+                            .prepareRequest {
+                                url(server.getUrl(query, uriQuote))
+                                headers {
+                                    accept(ContentType.Application.Json)
+                                }
                             }
-                        }
-                        .execute { response ->
-                            response.body<ServerHttpClientFactory.GoogleMapsResults>()
-                        }
+                            .execute { response ->
+                                response.body<ServerHttpClientFactory.GoogleMapsResults>()
+                            }
+                    }
+                } catch (tr: ResponseNetworkException) {
+                    if (tr.response.status == HttpStatusCode.BadRequest || tr.response.status == HttpStatusCode.NotFound) {
+                        // Return no points
+                        return@withLock null
+                    }
+                    throw tr
                 }
-            } catch (tr: ResponseNetworkException) {
-                if (tr.response.status == HttpStatusCode.BadRequest || tr.response.status == HttpStatusCode.NotFound) {
-                    // Return no points
-                    return@parseResultAsync
+
+                val highestRankedResult = res.results?.firstOrNull() ?: return@withLock null
+
+                // Save API result
+                if (placeInfo.isPlaceUrl) {
+                    googleMapsPlaceCacheRepository.save(
+                        urls = listOf(match),
+                        info = placeInfo,
+                        latitude = highestRankedResult.location.latitude,
+                        longitude = highestRankedResult.location.longitude,
+                        placeName = query,
+                        placeId = null,
+                        source = Source.API,
+                        zoom = lastPoint.z,
+                    )
                 }
-                throw tr
+
+                GCJ02MainlandChinaPoint(
+                    lat = highestRankedResult.location.latitude,
+                    lon = highestRankedResult.location.longitude,
+                    z = lastPoint.z,
+                    name = query,
+                    source = Source.API
+                )
             }
 
             // Update points
-            val highestRankedResult = res.results?.firstOrNull() ?: return@parseResultAsync
-            val point = GCJ02MainlandChinaPoint(
-                lat = highestRankedResult.location.latitude,
-                lon = highestRankedResult.location.longitude,
-                z = lastPoint.z,
-                name = query,
-                source = Source.API
-            )
-            points = points.dropLast(1).plus(point).toImmutableList()
+            if (point != null) {
+                points = points.dropLast(1).plus(point).toImmutableList()
+            }
         }
 
     override fun toString() = TAG

@@ -139,86 +139,91 @@ class GoogleMapsUriInputTest : InputTest {
 
     @Test
     fun parse_placeWithMapCenter() = runTest {
+        val source = "https://www.google.com/maps/place/Berlin,+Germany/@52.5067296,13.2599309,11z/data=12345?entry=ttu&g_ep=678910"
         assertEquals(
             ParseResult.Success(
                 persistentListOf(
                     GCJ02MainlandChinaPoint(
-                        52.5067296, 13.2599309,
                         z = 11.0,
                         name = "Berlin, Germany",
-                        source = Source.MAP_CENTER,
+                        source = Source.URI,
                     )
-                )
+                ),
+                next = MatchedInput(FakeInputRepository.googleMapsAddressApiInput, source),
             ),
-            input.parse("https://www.google.com/maps/place/Berlin,+Germany/@52.5067296,13.2599309,11z/data=12345?entry=ttu&g_ep=678910"),
+            input.parse(source),
         )
     }
 
     @Test
     fun parse_placeWithMapCenterAndData() = runTest {
+        val source = "https://www.google.com/maps/place/Central+Park/@40.785091,-73.968285,15z/data=!3m1!4b1!4m5!3m4!1s0x89c2589a018531e3:0xb9df1f3170d990b5!8m2"
         assertEquals(
             ParseResult.Success(
                 persistentListOf(
                     GCJ02MainlandChinaPoint(
-                        40.785091, -73.968285,
                         z = 15.0,
                         name = "Central Park",
-                        source = Source.MAP_CENTER,
+                        source = Source.URI,
                     )
-                )
+                ),
+                next = MatchedInput(FakeInputRepository.googleMapsAddressApiInput, source),
             ),
-            input.parse("https://www.google.com/maps/place/Central+Park/@40.785091,-73.968285,15z/data=!3m1!4b1!4m5!3m4!1s0x89c2589a018531e3:0xb9df1f3170d990b5!8m2"),
+            input.parse(source),
         )
     }
 
     @Test
     fun parse_placeWithMapCenterWithNegativeCoordinates() = runTest {
+        val source = "https://www.google.com/maps/place/Berlin,+Germany/@-17.2165721,-149.9470294,11z/"
         assertEquals(
             ParseResult.Success(
                 persistentListOf(
                     GCJ02MainlandChinaPoint(
-                        -17.2165721, -149.9470294,
                         z = 11.0,
                         name = "Berlin, Germany",
-                        source = Source.MAP_CENTER,
+                        source = Source.URI,
                     )
-                )
+                ),
+                next = MatchedInput(FakeInputRepository.googleMapsAddressApiInput, source),
             ),
-            input.parse("https://www.google.com/maps/place/Berlin,+Germany/@-17.2165721,-149.9470294,11z/"),
+            input.parse(source),
         )
     }
 
     @Test
     fun parse_placeWithMapCenterWithIntegerCoordinates() = runTest {
+        val source = "https://www.google.com/maps/place/Berlin,+Germany/@52,13,11z/"
         assertEquals(
             ParseResult.Success(
                 persistentListOf(
                     GCJ02MainlandChinaPoint(
-                        52.0, 13.0,
                         z = 11.0,
                         name = "Berlin, Germany",
-                        source = Source.MAP_CENTER
+                        source = Source.URI
                     )
-                )
+                ),
+                next = MatchedInput(FakeInputRepository.googleMapsAddressApiInput, source),
             ),
-            input.parse("https://www.google.com/maps/place/Berlin,+Germany/@52,13,11z/"),
+            input.parse(source),
         )
     }
 
     @Test
     fun parse_placeWithMapCenterWithFractionalZoom() = runTest {
+        val source = "https://www.google.com/maps/place/Berlin,+Germany/@52.5067296,13.2599309,6.33z/"
         assertEquals(
             ParseResult.Success(
                 persistentListOf(
                     GCJ02MainlandChinaPoint(
-                        52.5067296, 13.2599309,
                         z = 6.33,
                         name = "Berlin, Germany",
-                        source = Source.MAP_CENTER,
+                        source = Source.URI,
                     )
-                )
+                ),
+                next = MatchedInput(FakeInputRepository.googleMapsAddressApiInput, source),
             ),
-            input.parse("https://www.google.com/maps/place/Berlin,+Germany/@52.5067296,13.2599309,6.33z/"),
+            input.parse(source),
         )
     }
 
@@ -566,20 +571,21 @@ class GoogleMapsUriInputTest : InputTest {
 
     @Test
     fun parse_directionsPlaceAndCoordinates() = runTest {
+        val source = "https://www.google.com/maps/dir/My+location/H%c3%b4pital+Europ%c3%a9en+Georges+Pompidou+Assistance+Publique-H%c3%b4pitaux+de+Paris,20+r+Leblanc%2c+75015+Paris/@48.83887481689453,2.2740750312805176,8z/"
         assertEquals(
             ParseResult.Success(
                 persistentListOf(
                     GCJ02MainlandChinaPoint(name = "My location", source = Source.URI),
                     GCJ02MainlandChinaPoint(
-                        48.83887481689453, 2.2740750312805176,
                         z = 8.0,
                         name = @Suppress("GrazieInspectionRunner", "SpellCheckingInspection")
                         "Hôpital Européen Georges Pompidou Assistance Publique-Hôpitaux de Paris,20 r Leblanc, 75015 Paris",
-                        source = Source.MAP_CENTER,
+                        source = Source.URI,
                     ),
-                )
+                ),
+                next = MatchedInput(FakeInputRepository.googleMapsAddressApiInput, source),
             ),
-            input.parse("https://www.google.com/maps/dir/My+location/H%c3%b4pital+Europ%c3%a9en+Georges+Pompidou+Assistance+Publique-H%c3%b4pitaux+de+Paris,20+r+Leblanc%2c+75015+Paris/@48.83887481689453,2.2740750312805176,8z/"),
+            input.parse(source),
         )
     }
 
@@ -637,6 +643,7 @@ class GoogleMapsUriInputTest : InputTest {
 
     @Test
     fun parse_directionsFromToViaWithCenter() = runTest {
+        val source = "https://www.google.com/maps/dir/Hermannstra%C3%9Fe+1,+12049+Berlin,+Germany/Weserstr.+1,+12047+Berlin,+Germany/Reuterstra%C3%9Fe+1,+Berlin-Neuk%C3%B6lln,+Germany/@52.4844406,13.4217121,16z/"
         assertEquals(
             ParseResult.Success(
                 persistentListOf(
@@ -651,15 +658,15 @@ class GoogleMapsUriInputTest : InputTest {
                         source = Source.URI,
                     ),
                     GCJ02MainlandChinaPoint(
-                        52.4844406, 13.4217121,
                         z = 16.0,
                         name = @Suppress("GrazieInspectionRunner", "SpellCheckingInspection")
                         "Reuterstraße 1, Berlin-Neukölln, Germany",
-                        source = Source.MAP_CENTER,
+                        source = Source.URI,
                     )
-                )
+                ),
+                next = MatchedInput(FakeInputRepository.googleMapsAddressApiInput, source),
             ),
-            input.parse("https://www.google.com/maps/dir/Hermannstra%C3%9Fe+1,+12049+Berlin,+Germany/Weserstr.+1,+12047+Berlin,+Germany/Reuterstra%C3%9Fe+1,+Berlin-Neuk%C3%B6lln,+Germany/@52.4844406,13.4217121,16z/"),
+            input.parse(source),
         )
     }
 
@@ -765,18 +772,19 @@ class GoogleMapsUriInputTest : InputTest {
 
     @Test
     fun parse_directionsEmptyPathPart() = runTest {
+        val source = "https://www.google.com/maps/dir//The+Station,+1+Mends+St,+South+Perth+WA+6151/@-31.9614112,115.8523381,14z/data=!4m6!4m5!1m0!1m2!1m1!1s0x2a32a529928d7447%3A0x4a1084749ffdee05!3e0!11m1!6b1?entry=ml&utm_campaign=ml-navnp-dr&coh=230964"
         assertEquals(
             ParseResult.Success(
                 persistentListOf(
                     GCJ02MainlandChinaPoint(
-                        -31.9614112, 115.8523381,
                         z = 14.0,
                         name = "The Station, 1 Mends St, South Perth WA 6151",
-                        source = Source.MAP_CENTER,
+                        source = Source.URI,
                     ),
-                )
+                ),
+                next = MatchedInput(FakeInputRepository.googleMapsAddressApiInput, source),
             ),
-            input.parse("https://www.google.com/maps/dir//The+Station,+1+Mends+St,+South+Perth+WA+6151/@-31.9614112,115.8523381,14z/data=!4m6!4m5!1m0!1m2!1m1!1s0x2a32a529928d7447%3A0x4a1084749ffdee05!3e0!11m1!6b1?entry=ml&utm_campaign=ml-navnp-dr&coh=230964"),
+            input.parse(source),
         )
     }
 
@@ -820,18 +828,19 @@ class GoogleMapsUriInputTest : InputTest {
             ),
             input.parse("https://www.google.com/maps/place/HVHW%2B96"),
         )
+        val source = "https://www.google.com/maps/place/HVHW%2B96/@42.5784375,1.8955625,17z/"
         assertEquals(
             ParseResult.Success(
                 persistentListOf(
                     GCJ02MainlandChinaPoint(
-                        42.5784375, 1.8955625,
                         z = 17.0,
                         name = @Suppress("GrazieInspectionRunner", "SpellCheckingInspection") "HVHW+96",
-                        source = Source.MAP_CENTER,
+                        source = Source.URI,
                     )
                 ),
+                next = MatchedInput(FakeInputRepository.googleMapsAddressApiInput, source),
             ),
-            input.parse("https://www.google.com/maps/place/HVHW%2B96/@42.5784375,1.8955625,17z/"),
+            input.parse(source),
         )
     }
 
@@ -854,20 +863,20 @@ class GoogleMapsUriInputTest : InputTest {
             ),
             input.parse("https://www.google.com/maps/place/HVHW%2B96%20Angoustrine-Villeneuve-des-Escaldes,%20France"),
         )
+        val source = "https://www.google.com/maps/place/HVHW%2B96%20Angoustrine-Villeneuve-des-Escaldes,%20France/@42.5784375,1.8955625,17z/"
         assertEquals(
             ParseResult.Success(
                 persistentListOf(
                     GCJ02MainlandChinaPoint(
-                        42.5784375,
-                        1.8955625,
                         z = 17.0,
                         name = @Suppress("GrazieInspectionRunner", "SpellCheckingInspection")
                         "HVHW+96 Angoustrine-Villeneuve-des-Escaldes, France",
-                        source = Source.MAP_CENTER,
+                        source = Source.URI,
                     )
                 ),
+                next = MatchedInput(FakeInputRepository.googleMapsAddressApiInput, source),
             ),
-            input.parse("https://www.google.com/maps/place/HVHW%2B96%20Angoustrine-Villeneuve-des-Escaldes,%20France/@42.5784375,1.8955625,17z/"),
+            input.parse(source),
         )
     }
 
@@ -1076,52 +1085,55 @@ class GoogleMapsUriInputTest : InputTest {
 
     @Test
     fun parse_http() = runTest {
+        val source = "http://www.google.com/maps/place/Berlin,+Germany/@52.5067296,13.2599309,11z/data=12345?entry=ttu&g_ep=678910"
         assertEquals(
             ParseResult.Success(
                 persistentListOf(
                     GCJ02MainlandChinaPoint(
-                        52.5067296, 13.2599309,
                         z = 11.0,
                         name = "Berlin, Germany",
-                        source = Source.MAP_CENTER
+                        source = Source.URI
                     )
-                )
+                ),
+                next = MatchedInput(FakeInputRepository.googleMapsAddressApiInput, source),
             ),
-            input.parse("http://www.google.com/maps/place/Berlin,+Germany/@52.5067296,13.2599309,11z/data=12345?entry=ttu&g_ep=678910"),
+            input.parse(source),
         )
     }
 
     @Test
     fun parse_ukDomain() = runTest {
+        val source = "https://maps.google.co.uk/maps/place/Berlin,+Germany/@52.5067296,13.2599309,11z/data=12345?entry=ttu&g_ep=678910"
         assertEquals(
             ParseResult.Success(
                 persistentListOf(
                     GCJ02MainlandChinaPoint(
-                        52.5067296, 13.2599309,
                         z = 11.0,
                         name = "Berlin, Germany",
-                        source = Source.MAP_CENTER
+                        source = Source.URI
                     )
-                )
+                ),
+                next = MatchedInput(FakeInputRepository.googleMapsAddressApiInput, source),
             ),
-            input.parse("https://maps.google.co.uk/maps/place/Berlin,+Germany/@52.5067296,13.2599309,11z/data=12345?entry=ttu&g_ep=678910"),
+            input.parse(source),
         )
     }
 
     @Test
     fun parse_noScheme() = runTest {
+        val source = "maps.google.com/maps/place/Berlin,+Germany/@52.5067296,13.2599309,11z/data=12345?entry=ttu&g_ep=678910"
         assertEquals(
             ParseResult.Success(
                 persistentListOf(
                     GCJ02MainlandChinaPoint(
-                        52.5067296, 13.2599309,
                         z = 11.0,
                         name = "Berlin, Germany",
-                        source = Source.MAP_CENTER
+                        source = Source.URI
                     )
-                )
+                ),
+                next = MatchedInput(FakeInputRepository.googleMapsAddressApiInput, source),
             ),
-            input.parse("maps.google.com/maps/place/Berlin,+Germany/@52.5067296,13.2599309,11z/data=12345?entry=ttu&g_ep=678910"),
+            input.parse(source),
         )
     }
 

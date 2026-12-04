@@ -11,6 +11,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import page.ooooo.geoshare.data.database.AppDatabase
 import page.ooooo.geoshare.data.database.ConversionCacheDao
+import page.ooooo.geoshare.data.database.GoogleMapsPlaceCacheDao
 import page.ooooo.geoshare.data.database.InitialLinks
 import page.ooooo.geoshare.data.database.InitialServersImpl
 import page.ooooo.geoshare.data.database.LinkDao
@@ -33,6 +34,11 @@ class DatabaseModule {
     @Provides
     fun provideConversionCacheDao(appDatabase: AppDatabase): ConversionCacheDao {
         return appDatabase.getConversionCacheDao()
+    }
+
+    @Provides
+    fun provideGoogleMapsPlaceCacheDao(appDatabase: AppDatabase): GoogleMapsPlaceCacheDao {
+        return appDatabase.getGoogleMapsPlaceCacheDao()
     }
 
     @Provides

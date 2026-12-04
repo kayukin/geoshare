@@ -1,6 +1,7 @@
 package page.ooooo.geoshare.data.state
 
 import android.content.res.Resources
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -10,9 +11,12 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import page.ooooo.geoshare.R
 import page.ooooo.geoshare.data.ConversionCacheRepository
+import page.ooooo.geoshare.data.GoogleMapsPlaceCacheRepository
 import page.ooooo.geoshare.data.NoopConversionCacheRepository
+import page.ooooo.geoshare.data.NoopGoogleMapsPlaceCacheRepository
 import page.ooooo.geoshare.data.UserPreferenceRepository
 import page.ooooo.geoshare.data.geo.Points
+import page.ooooo.geoshare.data.geo.Source
 import page.ooooo.geoshare.data.inputs.BasicInput
 import page.ooooo.geoshare.data.inputs.BasicOfflineInput
 import page.ooooo.geoshare.data.inputs.BasicOnlineInput
@@ -28,6 +32,7 @@ import page.ooooo.geoshare.data.network.RecoverableNetworkException
 import page.ooooo.geoshare.data.network.UnrecoverableNetworkException
 import page.ooooo.geoshare.data.preferences.ConnectionPermissionPreference
 import page.ooooo.geoshare.data.preferences.Permission
+import page.ooooo.geoshare.data.toGoogleMapsPoint
 import page.ooooo.geoshare.data.uri.DefaultUriQuote
 import page.ooooo.geoshare.data.uri.UriQuote
 import java.net.MalformedURLException
@@ -86,6 +91,7 @@ data class ConversionStateContext(
     val uriQuote: UriQuote = DefaultUriQuote,
     val userPreferenceRepository: UserPreferenceRepository,
     val conversionCacheRepository: ConversionCacheRepository = NoopConversionCacheRepository,
+    val googleMapsPlaceCacheRepository: GoogleMapsPlaceCacheRepository = NoopGoogleMapsPlaceCacheRepository,
 )
 
 typealias Results = Map<MatchedInput<*>, ParseResult.Success>
@@ -101,12 +107,23 @@ data class SourceReceived(
             )
         }
         stateContext.conversionCacheRepository.get(source, stateContext.inputs)?.let { cached ->
-            stateContext.log.i(TAG, "Using cached conversion for $source")
+            stateContext.log.i(TAG, "Using cached conversion")
             return ConversionSucceeded(source, cached.matchedInput, cached.points)
         }
         for (input in stateContext.inputs) {
             val match = (input as? Input.HasPattern)?.match(source)
             if (match != null) {
+                stateContext.googleMapsPlaceCacheRepository
+                    .find(listOf(source, match))
+                    ?.toGoogleMapsPoint()
+                    ?.let { cachedPoint ->
+                        stateContext.log.i(TAG, "Using cached Google Maps place")
+                        return ConversionSucceeded(
+                            source,
+                            MatchedInput(input, match),
+                            persistentListOf(cachedPoint),
+                        )
+                    }
                 return InputMatched(source, MatchedInput(input, match))
             }
         }
@@ -447,8 +464,17 @@ data class DataParsed(
                 )
             }
         }
-        if (nextState is ConversionSucceeded && permission != null) {
-            stateContext.conversionCacheRepository.put(source, matchedInput, nextState.points)
+        if (nextState is ConversionSucceeded) {
+            if (permission != null) {
+                stateContext.conversionCacheRepository.put(source, matchedInput, nextState.points)
+            }
+            val lastPoint = nextState.points.lastOrNull()
+            if (lastPoint != null && lastPoint.hasCoordinates() && lastPoint.source != Source.MAP_CENTER) {
+                stateContext.googleMapsPlaceCacheRepository.save(
+                    urls = listOf(source, matchedInput.match),
+                    point = lastPoint,
+                )
+            }
         }
         return nextState
     }
